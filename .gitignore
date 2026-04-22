@@ -1,0 +1,12 @@
+# Dependencias de PHP
+/vendor/
+composer.phar
+
+# Archivos de salida y binarios (Opcional, pero recomendado)
+/output/*.s
+/output/*.o
+/output/programa
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Golampi Compiler</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0d1117;
+      color: #c9d1d9;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    header h1 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #58a6ff;
+      margin-right: auto;
+      letter-spacing: 0.05em;
+    }
+
+    .btn {
+      padding: 6px 14px;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      background: #21262d;
+      color: #c9d1d9;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover  { background: #30363d; border-color: #58a6ff; }
+    .btn.primary { background: #238636; border-color: #2ea043; color: #fff; }
+    .btn.primary:hover { background: #2ea043; }
+    .btn.danger  { background: #3d1f1f; border-color: #7c3535; color: #f85149; }
+    .btn.danger:hover  { background: #58181e; }
+
+    #file-input { display: none; }
+
+    /* ── Main layout ── */
+    .workspace {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Editor + Console ── */
+    .center-panel {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      overflow: hidden;
+      gap: 4px;
+      padding: 8px;
+    }
+
+    .pane-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #8b949e;
+      padding: 2px 4px;
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    textarea {
+      flex: 1;
+      resize: none;
+      background: #0d1117;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      outline: none;
+      width: 100%;
+    }
+    textarea:focus { border-color: #58a6ff; }
+    textarea[readonly] { background: #0a0d11; color: #8b949e; }
+
+    /* ── Side panel ── */
+    .side-panel {
+      width: 200px;
+      background: #161b22;
+      border-left: 1px solid #30363d;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 10px;
+      gap: 8px;
+    }
+
+    .side-panel h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #8b949e;
+      border-bottom: 1px solid #30363d;
+      padding-bottom: 6px;
+      margin-bottom: 4px;
+    }
+
+    .side-panel .btn { width: 100%; text-align: left; }
+
+    /* ── Status bar ── */
+    #status-bar {
+      background: #161b22;
+      border-top: 1px solid #30363d;
+      font-size: 0.72rem;
+      color: #8b949e;
+      padding: 3px 14px;
+    }
+    #status-bar.ok  { color: #3fb950; }
+    #status-bar.err { color: #f85149; }
+
+    /* ── Spinner ── */
+    .spinner {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border: 2px solid #30363d;
+      border-top-color: #58a6ff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<!-- ── Toolbar ── -->
+<header>
+  <h1>&#9670; Golampi Compiler</h1>
+
+  <button class="btn" onclick="clearEditor()">&#128196; Nuevo</button>
+
+  <button class="btn" onclick="document.getElementById('file-input').click()">&#128193; Cargar</button>
+  <input type="file" id="file-input" accept=".golampi,.go,.txt" onchange="loadFile(event)" />
+
+  <button class="btn" onclick="saveCode()">&#128190; Guardar</button>
+
+  <button class="btn primary" onclick="compileCode()">&#9654; Compilar</button>
+
+  <button class="btn danger" onclick="clearConsole()">&#10005; Limpiar consola</button>
+</header>
+
+<!-- ── Workspace ── -->
+<div class="workspace">
+
+  <div class="center-panel">
+    <div class="pane">
+      <span class="pane-label">&#128196; Editor</span>
+      <textarea id="editor" spellcheck="false" placeholder="func main() {
+    x := 10
+    fmt.Println(x)
+}"></textarea>
+    </div>
+    <div class="pane" style="flex: 0 0 35%;">
+      <span class="pane-label">&#9654; Consola de salida</span>
+      <textarea id="console" readonly spellcheck="false" placeholder="La salida aparecerá aquí..."></textarea>
+    </div>
+  </div>
+
+  <div class="side-panel">
+    <h2>&#128196; Reportes</h2>
+    <button class="btn" onclick="downloadErrors()">&#9888; Errores (.html)</button>
+    <button class="btn" onclick="downloadSymbols()">&#128203; Símbolos (.html)</button>
+    <button class="btn" onclick="downloadAssembly()">&#9965; ARM64 (.s)</button>
+  </div>
+
+</div>
+
+<div id="status-bar">Listo.</div>
+
+<script>
+  let lastResult = null;
+
+  // ── UI helpers ────────────────────────────────────────────────────────────────
+  function setStatus(msg, type) {
+    const bar = document.getElementById('status-bar');
+    bar.innerHTML = msg;
+    bar.className = type || '';
+  }
+
+  function clearEditor() {
+    document.getElementById('editor').value = '';
+    document.getElementById('console').value = '';
+    lastResult = null;
+    setStatus('Editor limpiado.');
+  }
+
+  function clearConsole() {
+    document.getElementById('console').value = '';
+    setStatus('Consola limpiada.');
+  }
+
+  // ── Cargar archivo ────────────────────────────────────────────────────────────
+  function loadFile(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      document.getElementById('editor').value = e.target.result;
+      setStatus('Archivo cargado: ' + file.name);
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+  }
+
+  // ── Guardar código ────────────────────────────────────────────────────────────
+  function saveCode() {
+    const code = document.getElementById('editor').value;
+    downloadBlob(code, 'programa.golampi', 'text/plain');
+    setStatus('Código guardado.');
+  }
+
+  // ── Compilar ──────────────────────────────────────────────────────────────────
+  async function compileCode() {
+    const code = document.getElementById('editor').value.trim();
+    if (!code) { setStatus('El editor está vacío.', 'err'); return; }
+
+    setStatus('<span class="spinner"></span>Compilando&hellip;');
+    document.getElementById('console').value = '';
+
+    try {
+      const resp = await fetch('api.php', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ code }),
+      });
+      lastResult = await resp.json();
+      renderResult(lastResult);
+    } catch (err) {
+      document.getElementById('console').value = 'Error de red: ' + err.message;
+      setStatus('Error de red.', 'err');
+    }
+  }
+
+  function renderResult(result) {
+    const con = document.getElementById('console');
+
+    if (result.success) {
+      let out = '';
+      if (result.qemuOutput) {
+        out = '=== Salida del programa ===\n' + result.qemuOutput;
+      } else {
+        out = '=== Compilación exitosa (sin salida) ===\n';
+      }
+      con.value = out;
+      setStatus('Compilación exitosa. Errores: 0', 'ok');
+    } else {
+      let out = '=== Errores de compilación ===\n\n';
+      (result.errors || []).forEach(function(e, i) {
+        out += '[' + (i + 1) + '] [' + e.type + '] Línea ' + e.line + ', Col ' + e.column + ': ' + e.message + '\n';
+      });
+      if (result.qemuOutput) out += '\n=== Ensamblado / Enlazado ===\n' + result.qemuOutput;
+      con.value = out;
+      setStatus('Compilación fallida. Errores: ' + (result.errors || []).length, 'err');
+    }
+  }
+
+  // ── Reportes ──────────────────────────────────────────────────────────────────
+  function downloadErrors() {
+    if (!lastResult) { alert('Compila primero para generar el reporte.'); return; }
+    var errors = lastResult.errors || [];
+    var rows = errors.map(function(e, i) {
+      return '<tr><td>' + (i + 1) + '</td><td>' + esc(e.type) + '</td><td>' + e.line +
+             '</td><td>' + e.column + '</td><td>' + esc(e.message) + '</td></tr>';
+    }).join('');
+    var html = htmlReport('Reporte de Errores',
+      '<table><thead><tr><th>#</th><th>Tipo</th><th>Línea</th><th>Columna</th><th>Mensaje</th></tr></thead>' +
+      '<tbody>' + (rows || '<tr><td colspan="5">Sin errores</td></tr>') + '</tbody></table>'
+    );
+    downloadBlob(html, 'errores.html', 'text/html');
+  }
+
+  function downloadSymbols() {
+    if (!lastResult) { alert('Compila primero para generar el reporte.'); return; }
+    var syms = lastResult.symbols || [];
+    var rows = syms.map(function(s, i) {
+      var val = (s.valor !== null && s.valor !== undefined) ? esc(String(s.valor)) : '&mdash;';
+      return '<tr><td>' + (i + 1) + '</td><td>' + esc(s.nombre) + '</td><td>' + esc(s.tipo) +
+             '</td><td>' + esc(s.ambito) + '</td><td>' + esc(s.categoria) +
+             '</td><td>' + val + '</td><td>' + s.linea + '</td><td>' + s.columna + '</td></tr>';
+    }).join('');
+    var html = htmlReport('Tabla de Símbolos',
+      '<table><thead><tr><th>#</th><th>Nombre</th><th>Tipo</th><th>Ámbito</th>' +
+      '<th>Categoría</th><th>Valor</th><th>Línea</th><th>Columna</th></tr></thead>' +
+      '<tbody>' + (rows || '<tr><td colspan="8">Sin símbolos</td></tr>') + '</tbody></table>'
+    );
+    downloadBlob(html, 'simbolos.html', 'text/html');
+  }
+
+  function downloadAssembly() {
+    if (!lastResult || !lastResult.assembly) {
+      alert('No hay código ensamblador. Compila un programa válido primero.');
+      return;
+    }
+    downloadBlob(lastResult.assembly, 'programa.s', 'text/plain');
+  }
+
+  // ── Utilidades ────────────────────────────────────────────────────────────────
+  function esc(str) {
+    return String(str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function downloadBlob(content, filename, mime) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+  }
+
+  function htmlReport(title, body) {
+    return '<!DOCTYPE html>\n<html lang="es">\n<head>\n<meta charset="UTF-8"/>\n' +
+      '<title>' + esc(title) + '</title>\n' +
+      '<style>\n' +
+      'body{font-family:system-ui,sans-serif;background:#0d1117;color:#c9d1d9;padding:24px}\n' +
+      'h1{color:#58a6ff;margin-bottom:16px}\n' +
+      'table{border-collapse:collapse;width:100%;font-size:.85rem}\n' +
+      'th,td{border:1px solid #30363d;padding:6px 10px;text-align:left}\n' +
+      'th{background:#161b22;color:#58a6ff}\n' +
+      'tr:nth-child(even){background:#0a0d11}\n' +
+      '</style>\n</head>\n<body>\n' +
+      '<h1>' + esc(title) + '</h1>\n' + body + '\n</body>\n</html>';
+  }
+</script>
+</body>
+</html>
