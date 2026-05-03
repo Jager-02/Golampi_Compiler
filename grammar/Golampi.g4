@@ -200,6 +200,7 @@ expr
     | expr AND expr                                            # andExpr
     | expr OR expr                                             # orExpr
     | LPAREN expr RPAREN                                       # parenExpr
+    | LBRACKET expr RBRACKET type LBRACE arrayInitList? RBRACE # arrayLitExpr
     | ID (INC | DEC)?                                          # idExpr
     | INT_LIT                                                  # intLit
     | FLOAT_LIT                                                # floatLit
@@ -208,4 +209,13 @@ expr
     | TRUE                                                     # trueLit
     | FALSE                                                     # falseLit
     | NIL                                                      # nilLit
+    ;
+
+arrayInitList
+    : arrayInitItem (COMMA arrayInitItem)* COMMA?
+    ;
+
+arrayInitItem
+    : LBRACE arrayInitList? RBRACE
+    | expr
     ;

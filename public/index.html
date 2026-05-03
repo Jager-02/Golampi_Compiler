@@ -189,9 +189,21 @@
 
   <div class="side-panel">
     <h2>&#128196; Reportes</h2>
-    <button class="btn" onclick="downloadErrors()">&#9888; Errores (.html)</button>
-    <button class="btn" onclick="downloadSymbols()">&#128203; Símbolos (.html)</button>
-    <button class="btn" onclick="downloadAssembly()">&#9965; ARM64 (.s)</button>
+    <button class="btn" onclick="viewErrors()">&#9888; Ver Errores</button>
+    <button class="btn" onclick="viewSymbols()">&#128203; Ver Símbolos</button>
+    <hr style="border-color:#30363d;margin:4px 0"/>
+    <button class="btn" onclick="downloadErrors()">&#8595; Errores (.html)</button>
+    <button class="btn" onclick="downloadSymbols()">&#8595; Símbolos (.html)</button>
+    <button class="btn" onclick="downloadAssembly()">&#8595; ARM64 (.s)</button>
+  </div>
+
+  <!-- Modal for inline reports -->
+  <div id="modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;overflow:auto;padding:24px">
+    <div style="background:#161b22;border:1px solid #30363d;border-radius:8px;max-width:900px;margin:auto;padding:20px;position:relative">
+      <button onclick="closeModal()" style="position:absolute;top:10px;right:14px;background:none;border:none;color:#c9d1d9;font-size:1.3rem;cursor:pointer">&#10005;</button>
+      <h2 id="modal-title" style="color:#58a6ff;margin-bottom:14px;font-size:1rem"></h2>
+      <div id="modal-body" style="overflow:auto;max-height:70vh"></div>
+    </div>
   </div>
 
 </div>
@@ -283,6 +295,47 @@
       con.value = out;
       setStatus('Compilación fallida. Errores: ' + (result.errors || []).length, 'err');
     }
+  }
+
+  // ── Modal ─────────────────────────────────────────────────────────────────────
+  function openModal(title, html) {
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-body').innerHTML = html;
+    document.getElementById('modal-overlay').style.display = 'block';
+  }
+  function closeModal() {
+    document.getElementById('modal-overlay').style.display = 'none';
+  }
+
+  function viewErrors() {
+    var errors = (lastResult || {}).errors || [];
+    var rows = errors.map(function(e, i) {
+      return '<tr><td>' + (i+1) + '</td><td>' + esc(e.type) + '</td><td>' + e.line +
+             '</td><td>' + e.column + '</td><td>' + esc(e.message) + '</td></tr>';
+    }).join('');
+    var html = tableHTML(['#','Tipo','Línea','Columna','Mensaje'],
+      rows || '<tr><td colspan="5" style="color:#3fb950">Sin errores</td></tr>');
+    openModal('Reporte de Errores', html);
+  }
+
+  function viewSymbols() {
+    var syms = (lastResult || {}).symbols || [];
+    var rows = syms.map(function(s, i) {
+      var val = (s.valor !== null && s.valor !== undefined) ? esc(String(s.valor)) : '&mdash;';
+      return '<tr><td>' + (i+1) + '</td><td>' + esc(s.nombre) + '</td><td>' + esc(s.tipo) +
+             '</td><td>' + esc(s.ambito) + '</td><td>' + esc(s.categoria) +
+             '</td><td>' + val + '</td><td>' + s.linea + '</td><td>' + s.columna + '</td></tr>';
+    }).join('');
+    var html = tableHTML(['#','Nombre','Tipo','Ámbito','Categoría','Valor','Línea','Columna'],
+      rows || '<tr><td colspan="8">Sin símbolos</td></tr>');
+    openModal('Tabla de Símbolos', html);
+  }
+
+  function tableHTML(headers, bodyRows) {
+    var ths = headers.map(function(h){ return '<th>' + esc(h) + '</th>'; }).join('');
+    return '<table style="border-collapse:collapse;width:100%;font-size:.8rem">' +
+      '<thead><tr>' + ths + '</tr></thead>' +
+      '<tbody>' + bodyRows + '</tbody></table>';
   }
 
   // ── Reportes ──────────────────────────────────────────────────────────────────

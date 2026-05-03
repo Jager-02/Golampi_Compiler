@@ -15,6 +15,9 @@ final class SemanticVisitor extends \GolampiBaseVisitor
     /** @var array<int, array{type: string, line: int, column: int, message: string}> */
     private array $errors = [];
 
+    /** @var array<int, Symbol> All symbols declared across all scopes */
+    private array $allSymbols = [];
+
     public function __construct()
     {
         $this->globalEnv  = new Environment('global');
@@ -41,6 +44,12 @@ final class SemanticVisitor extends \GolampiBaseVisitor
     public function getGlobalEnvironment(): Environment
     {
         return $this->globalEnv;
+    }
+
+    /** @return array<int, Symbol> */
+    public function getAllSymbols(): array
+    {
+        return $this->allSymbols;
     }
 
     /**
@@ -128,6 +137,7 @@ final class SemanticVisitor extends \GolampiBaseVisitor
             isUserDefined: true,
         );
 
+        $this->allSymbols[] = $symbol;
         if (!$this->globalEnv->declare($name, $symbol)) {
             $this->addError("La función '{$name}' ya fue declarada.", $line, $column);
         }
@@ -163,7 +173,7 @@ final class SemanticVisitor extends \GolampiBaseVisitor
             isConstant: true,
         );
 
-        if (!$this->currentEnv->declare($name, $symbol)) {
+        if (!$this->declareSymbol($name, $symbol)) {
             $this->addError("Identificador '{$name}' ya fue declarado en este ámbito.", $line, $column);
         }
 
@@ -253,6 +263,7 @@ final class SemanticVisitor extends \GolampiBaseVisitor
                         column:    $token->getCharPositionInLine(),
                     );
 
+                    $this->allSymbols[] = $symbol;
                     if (!$funcEnv->declare($token->getText(), $symbol)) {
                         $this->addError(
                             "Parámetro '{$token->getText()}' ya declarado en la función '{$funcName}'.",
@@ -345,6 +356,10 @@ final class SemanticVisitor extends \GolampiBaseVisitor
 
     public function visitForStmt(\Context\ForStmtContext $context): mixed
     {
+        // Create a scope for the for loop (encapsulates init variables)
+        $loopEnv = new Environment('for', $this->currentEnv);
+        $this->currentEnv = $loopEnv;
+
         if ($context->forClause() !== null) {
             $clause = $context->forClause();
 
@@ -383,6 +398,8 @@ final class SemanticVisitor extends \GolampiBaseVisitor
         // for sin condición (infinito): siempre válido
 
         $this->visit($context->block());
+
+        $this->currentEnv = $this->currentEnv->previous;
 
         return null;
     }
@@ -586,6 +603,12 @@ final class SemanticVisitor extends \GolampiBaseVisitor
         return 'nil';
     }
 
+    // ─── Parenthesized expression ──────────────────────────────────────────────
+    public function visitParenExpr(\Context\ParenExprContext $context): string
+    {
+        return $this->visit($context->expr()) ?? 'nil';
+    }
+
     // ─── Visitante de Member Access (pkg.Func) ───────────────────────────────────
 
     public function visitMemberExpr(\Context\MemberExprContext $context): string
@@ -691,7 +714,7 @@ final class SemanticVisitor extends \GolampiBaseVisitor
                 column:    $column,
             );
 
-            if (!$this->currentEnv->declare($name, $symbol)) {
+            if (!$this->declareSymbol($name, $symbol)) {
                 $this->addError("Identificador '{$name}' ya fue declarado en este ámbito.", $line, $column);
             }
         }
@@ -717,6 +740,26 @@ final class SemanticVisitor extends \GolampiBaseVisitor
         $exprs     = $context->exprList()->expr();
         $idCount   = count($idNodes);
         $exprCount = count($exprs);
+
+        // Multi-return: a, b := funcCall()
+        if ($idCount > 1 && $exprCount === 1) {
+            $exprType = $this->visit($exprs[0]) ?? 'nil';
+            // Accept without strict type checking for multi-return
+            foreach ($idNodes as $i => $idNode) {
+                $token  = $idNode->getSymbol();
+                $symbol = new Symbol(
+                    name:      $token->getText(),
+                    type:      'int32', // best guess
+                    scopeName: $this->currentEnv->name,
+                    category:  'variable',
+                    value:     null,
+                    line:      $token->getLine(),
+                    column:    $token->getCharPositionInLine(),
+                );
+                $this->declareSymbol($token->getText(), $symbol);
+            }
+            return null;
+        }
 
         if ($idCount !== $exprCount) {
             $refToken = $idNodes[0]->getSymbol();
@@ -745,7 +788,7 @@ final class SemanticVisitor extends \GolampiBaseVisitor
                 column:    $column,
             );
 
-            if (!$this->currentEnv->declare($name, $symbol)) {
+            if (!$this->declareSymbol($name, $symbol)) {
                 $this->addError("Identificador '{$name}' ya fue declarado en este ámbito.", $line, $column);
             }
         }
@@ -821,6 +864,11 @@ final class SemanticVisitor extends \GolampiBaseVisitor
         if ($indexType !== 'int32') {
             $this->addError("El índice del arreglo debe ser de tipo int32, se encontró '{$indexType}'.", $line, $column);
             return 'nil';
+        }
+
+        // Auto-dereference pointer to array: *[N]type → [N]type
+        if (str_starts_with($arrayType, '*')) {
+            $arrayType = ltrim($arrayType, '*');
         }
 
         if (!str_starts_with($arrayType, '[')) {
@@ -987,6 +1035,39 @@ final class SemanticVisitor extends \GolampiBaseVisitor
         return 'int32';
     }
 
+    // ─── Array Literal ───────────────────────────────────────────────────────
+
+    public function visitArrayLitExpr(\Context\ArrayLitExprContext $context): string
+    {
+        $outerSize   = $context->expr() !== null ? $context->expr()->getText() : '0';
+        $elementType = $context->type() !== null ? $this->resolveTypeName($context->type()) : 'nil';
+
+        if ($context->arrayInitList() !== null) {
+            $this->visit($context->arrayInitList());
+        }
+
+        return "[{$outerSize}]{$elementType}";
+    }
+
+    public function visitArrayInitList(\Context\ArrayInitListContext $context): mixed
+    {
+        foreach ($context->arrayInitItem() as $item) {
+            $this->visit($item);
+        }
+        return null;
+    }
+
+    public function visitArrayInitItem(\Context\ArrayInitItemContext $context): mixed
+    {
+        if ($context->expr() !== null) {
+            return $this->visit($context->expr());
+        }
+        if ($context->arrayInitList() !== null) {
+            return $this->visit($context->arrayInitList());
+        }
+        return null;
+    }
+
     private function resolveTypeName(\Context\TypeContext $ctx): string
     {
         if ($ctx->INT32() !== null)   return 'int32';
@@ -994,6 +1075,10 @@ final class SemanticVisitor extends \GolampiBaseVisitor
         if ($ctx->BOOL() !== null)    return 'bool';
         if ($ctx->RUNE() !== null)    return 'rune';
         if ($ctx->STRING() !== null)  return 'string';
+        if ($ctx->STAR() !== null) {
+            $inner = $ctx->type() !== null ? $this->resolveTypeName($ctx->type()) : 'nil';
+            return "*{$inner}";
+        }
         if ($ctx->LBRACKET() !== null) {
             $sizeText    = $ctx->expr() !== null ? $ctx->expr()->getText() : '';
             $elementType = $ctx->type() !== null ? $this->resolveTypeName($ctx->type()) : 'nil';
@@ -1010,5 +1095,15 @@ final class SemanticVisitor extends \GolampiBaseVisitor
             'column'  => $column,
             'message' => $message,
         ];
+    }
+
+    /** Declare a symbol and track it in the flat all-symbols list. */
+    private function declareSymbol(string $name, Symbol $symbol): bool
+    {
+        $ok = $this->currentEnv->declare($name, $symbol);
+        if ($ok) {
+            $this->allSymbols[] = $symbol;
+        }
+        return $ok;
     }
 }

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Generated from Golampi.g4 by ANTLR 4.13.2
+ * Generated from grammar/Golampi.g4 by ANTLR 4.13.2
  */
 
 use Antlr\Antlr4\Runtime\Tree\ParseTreeVisitor;
@@ -260,6 +260,16 @@ interface GolampiVisitor extends ParseTreeVisitor
 	public function visitIndexExpr(Context\IndexExprContext $context);
 
 	/**
+	 * Visit a parse tree produced by the `arrayLitExpr` labeled alternative
+	 * in {@see GolampiParser::expr()}.
+	 *
+	 * @param Context\ArrayLitExprContext $context The parse tree.
+	 *
+	 * @return mixed The visitor result.
+	 */
+	public function visitArrayLitExpr(Context\ArrayLitExprContext $context);
+
+	/**
 	 * Visit a parse tree produced by the `stringLit` labeled alternative
 	 * in {@see GolampiParser::expr()}.
 	 *
@@ -398,4 +408,22 @@ interface GolampiVisitor extends ParseTreeVisitor
 	 * @return mixed The visitor result.
 	 */
 	public function visitAndExpr(Context\AndExprContext $context);
+
+	/**
+	 * Visit a parse tree produced by {@see GolampiParser::arrayInitList()}.
+	 *
+	 * @param Context\ArrayInitListContext $context The parse tree.
+	 *
+	 * @return mixed The visitor result.
+	 */
+	public function visitArrayInitList(Context\ArrayInitListContext $context);
+
+	/**
+	 * Visit a parse tree produced by {@see GolampiParser::arrayInitItem()}.
+	 *
+	 * @param Context\ArrayInitItemContext $context The parse tree.
+	 *
+	 * @return mixed The visitor result.
+	 */
+	public function visitArrayInitItem(Context\ArrayInitItemContext $context);
 }

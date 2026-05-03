@@ -28,24 +28,16 @@ if ($sourceCode === '') {
 $compiler = new \App\Compiler();
 $result   = $compiler->compile($sourceCode);
 
-// ─── Aplanar símbolos (evitar recursión por $previous) ───────────────────────
-$flatSymbols = [];
-
-$collectSymbols = function (\App\Semantic\Environment $env) use (&$flatSymbols, &$collectSymbols): void {
-    foreach ($env->getAllSymbols() as $symbol) {
-        $flatSymbols[] = [
-            'nombre'   => $symbol->name,
-            'tipo'     => $symbol->type,
-            'ambito'   => $symbol->scopeName,
-            'categoria'=> $symbol->category,
-            'valor'    => $symbol->value,
-            'linea'    => $symbol->line,
-            'columna'  => $symbol->column,
-        ];
-    }
-};
-
-$collectSymbols($result['symbols']);
+// ─── Formatear símbolos para JSON ────────────────────────────────────────────
+$flatSymbols = array_map(fn(\App\Semantic\Symbol $s) => [
+    'nombre'   => $s->name,
+    'tipo'     => $s->type,
+    'ambito'   => $s->scopeName,
+    'categoria'=> $s->category,
+    'valor'    => $s->value,
+    'linea'    => $s->line,
+    'columna'  => $s->column,
+], $result['symbols']);
 
 // ─── Fase 5: Ensamblado y ejecución con QEMU ─────────────────────────────────
 $qemuOutput = '';

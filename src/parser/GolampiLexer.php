@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Generated from Golampi.g4 by ANTLR 4.13.2
+ * Generated from grammar/Golampi.g4 by ANTLR 4.13.2
  */
 
 namespace {

@@ -10,3 +10,7 @@ composer.phar
 # Archivos del sistema operativo
 .DS_Store
 Thumbs.db
+
+#Archivos de Claude y claudeignore
+CLAUDE.md
+.claudeignore

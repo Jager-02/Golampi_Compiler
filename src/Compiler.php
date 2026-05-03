@@ -57,7 +57,7 @@ final class Compiler
         return [
             'success'  => $success,
             'errors'   => $errors,
-            'symbols'  => $semanticVisitor->getGlobalEnvironment(),
+            'symbols'  => $semanticVisitor->getAllSymbols(),
             'assembly' => $assembly,
         ];
     }
