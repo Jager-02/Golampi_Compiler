@@ -1,9 +1,0 @@
-func main() {
-    // Bloque de la funcion main
-    x := 10
-    if x > 5 {
-        // Bloque del if
-        y := x * 2
-        fmt.Println(y)
-    }
-}
