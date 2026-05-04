@@ -1,6 +1,6 @@
-# Compilador Golampi - Fases 1 a 8
+# Compilador Golampi
 
-Proyecto académico de la asignatura **Organización de Lenguajes y Compiladores 2**
+**Organización de Lenguajes y Compiladores 2**
 Universidad San Carlos de Guatemala — Facultad de Ingeniería — 1er Semestre 2026
 
 ---
