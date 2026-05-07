@@ -809,6 +809,25 @@ final class ARM64Visitor extends \GolampiBaseVisitor
         return null;
     }
 
+    public function visitTernaryExpr(\Context\TernaryExprContext $context): mixed
+    {
+        $elseLabel = $this->getNextLabel('else');
+        $endLabel  = $this->getNextLabel('endif');
+
+        $this->emitExprToX0($context->expr(0));
+        $this->emit('    cmp x0, #0');
+        $this->emit("    b.eq {$elseLabel}");
+        
+        $this->emitExprToX0($context->expr(1));
+        $this->emit("    b {$endLabel}");
+
+        $this->emit("{$elseLabel}:");
+        $this->emitExprToX0($context->expr(2));
+
+        $this->emit("{$endLabel}:");
+        return null;
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     // Boolean Literals
     // ─────────────────────────────────────────────────────────────────────────
@@ -1873,6 +1892,10 @@ final class ARM64Visitor extends \GolampiBaseVisitor
                 };
             }
             return 'nil';
+        }
+
+        if ($ctx instanceof \Context\TernaryExprContext) {
+            return $this->inferType($ctx->expr(1));
         }
 
         if ($ctx instanceof \Context\IndexExprContext) {

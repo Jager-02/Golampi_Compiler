@@ -566,6 +566,35 @@ final class SemanticVisitor extends \GolampiBaseVisitor
         return 'bool';
     }
 
+    public function visitTernaryExpr(\Context\TernaryExprContext $context): string
+    {
+        $condType = $this->visit($context->expr(0)) ?? 'nil';
+        $trueType = $this->visit($context->expr(1)) ?? 'nil';
+        $falseType = $this->visit($context->expr(2)) ?? 'nil';
+
+        $token = $context->start;
+        $line = $token->getLine();
+        $column = $token->getCharPositionInLine();
+
+        if ($condType !== 'nil' && $condType !== 'bool') {
+            $this->addError(
+                "La condición del operador ternario debe ser de tipo bool, se encontró '{$condType}'.",
+                $line,
+                $column,
+            );
+        }
+
+        if ($trueType !== 'nil' && $falseType !== 'nil' && $trueType !== $falseType) {
+            $this->addError(
+                "Los tipos de las ramas del operador ternario deben coincidir, se encontraron '{$trueType}' y '{$falseType}'.",
+                $line,
+                $column,
+            );
+        }
+
+        return $trueType !== 'nil' ? $trueType : $falseType;
+    }
+
     // ─── Visitantes de Literales ─────────────────────────────────────────────────
 
     public function visitIntLit(\Context\IntLitContext $context): string

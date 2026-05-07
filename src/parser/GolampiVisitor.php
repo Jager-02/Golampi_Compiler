@@ -320,6 +320,16 @@ interface GolampiVisitor extends ParseTreeVisitor
 	public function visitFloatLit(Context\FloatLitContext $context);
 
 	/**
+	 * Visit a parse tree produced by the `ternaryExpr` labeled alternative
+	 * in {@see GolampiParser::expr()}.
+	 *
+	 * @param Context\TernaryExprContext $context The parse tree.
+	 *
+	 * @return mixed The visitor result.
+	 */
+	public function visitTernaryExpr(Context\TernaryExprContext $context);
+
+	/**
 	 * Visit a parse tree produced by the `addExpr` labeled alternative
 	 * in {@see GolampiParser::expr()}.
 	 *

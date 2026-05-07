@@ -58,6 +58,7 @@ COLON      : ':';
 SEMI       : ';';
 DOT        : '.';
 AMP        : '&';
+QUESTION   : '?';
 
 // ─── Literales ────────────────────────────────────────────────────────────────
 FLOAT_LIT  : [0-9]+ '.' [0-9]+;
@@ -199,6 +200,7 @@ expr
     | expr (EQ | NEQ) expr                                     # eqExpr
     | expr AND expr                                            # andExpr
     | expr OR expr                                             # orExpr
+    | expr QUESTION expr COLON expr                            # ternaryExpr
     | LPAREN expr RPAREN                                       # parenExpr
     | LBRACKET expr RBRACKET type LBRACE arrayInitList? RBRACE # arrayLitExpr
     | ID (INC | DEC)?                                          # idExpr
